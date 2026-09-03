@@ -3,6 +3,7 @@ import os
 import re
 import shutil
 import html
+import subprocess
 import markdown
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -18,6 +19,19 @@ def extract_title(filepath):
             if m:
                 return m.group(1).strip()
     return None
+
+
+def git_add_date(filename):
+    try:
+        result = subprocess.run(
+            ['git', 'log', '--diff-filter=A', '--format=%aI', '--', filename],
+            capture_output=True, text=True, cwd=ROOT)
+        lines = result.stdout.strip().split('\n')
+        if lines and lines[0]:
+            return lines[-1]
+    except Exception:
+        pass
+    return ''
 
 
 def md_to_html(md_text):
@@ -43,16 +57,15 @@ def html_wrap(title, body, is_root=False):
 
 
 def build_index(entries):
-    cards = '\n'.join(
-        f'<a class="card" href="./{e["href"]}">'
-        f'<h2>{html.escape(e["title"])}</h2></a>'
+    items = '\n'.join(
+        f'<li><a href="./{e["href"]}">{html.escape(e["title"])}</a></li>'
         for e in entries
     )
     body = f"""<header>
 <h1>访谈记录</h1>
 <p>收集有启发和阅读意义的访谈，共 {len(entries)} 篇</p>
 </header>
-<main>{cards}</main>
+<main><ol>{items}</ol></main>
 <footer>
 <p><a href="https://github.com/panhaoneo/InterviewRecord">GitHub</a></p>
 </footer>"""
@@ -77,9 +90,11 @@ h1{font-size:1.75rem;margin:0 0 .5rem;font-weight:700;line-height:1.3}
 header p{color:#666;margin:.25rem 0;font-size:1rem}
 .back{color:#4a90d9;text-decoration:none;font-size:.95rem}
 .back:hover{text-decoration:underline}
-.card{display:block;padding:1.25rem 1.5rem;margin-bottom:.75rem;background:#fff;border:1px solid #e8e8e8;border-radius:8px;text-decoration:none;color:#1a1a1a;transition:border-color .2s,box-shadow .2s}
-.card:hover{border-color:#4a90d9;box-shadow:0 2px 8px rgba(74,144,217,.1)}
-.card h2{margin:0;font-size:1.1rem;font-weight:600;line-height:1.4}
+main ol{list-style:none;counter-reset:item;padding:0;margin:0}
+main ol li{counter-increment:item;padding:.6rem 0;border-bottom:1px solid #f0f0f0}
+main ol li::before{content:counter(item) ". ";color:#999;font-size:.9rem;min-width:2rem;display:inline-block}
+main ol li a{color:#1a1a1a;text-decoration:none}
+main ol li a:hover{color:#4a90d9}
 article{line-height:1.9;font-size:1.05rem}
 article h1{font-size:1.6rem;margin-top:2rem}
 article h2{font-size:1.35rem;margin-top:1.8rem}
@@ -97,7 +112,7 @@ article li{margin:.3rem 0}
 article hr{border:none;border-top:1px solid #e0e0e0;margin:2rem 0}
 footer{margin-top:3rem;padding-top:1.5rem;border-top:1px solid #e0e0e0;text-align:center;color:#999;font-size:.85rem}
 footer a{color:#999}
-@media(max-width:600px){.wrap{padding:1rem}h1{font-size:1.4rem}.card{padding:1rem}}
+@media(max-width:600px){.wrap{padding:1rem}h1{font-size:1.4rem}}
 """
 
 
@@ -116,9 +131,10 @@ def main():
         out = os.path.join(DIST, fname[:-3] + '.html')
         with open(out, 'w', encoding='utf-8') as f:
             f.write(page)
-        entries.append({'title': title, 'href': fname[:-3] + '.html'})
+        entries.append({'title': title, 'href': fname[:-3] + '.html',
+                        'date': git_add_date(fname)})
 
-    entries.sort(key=lambda e: e['href'], reverse=True)
+    entries.sort(key=lambda e: e['date'], reverse=True)
     idx = build_index(entries)
     with open(os.path.join(DIST, 'index.html'), 'w', encoding='utf-8') as f:
         f.write(idx)
