@@ -38,7 +38,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: https://panhaoneo.github.io/InterviewRecord/
+      url: https://deserts1998.github.io/InterviewRecord/
     steps:
       - name: Deploy to GitHub Pages
         uses: actions/deploy-pages@v4
